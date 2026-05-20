@@ -35,7 +35,11 @@
 The dashboard combines a live AI video feed with a 2.5D simulation of the rover's environment.
 ![Dashboard](assets/dashboard_screenshot.png)
 
-### 2. Circuit Diagram
+### 2. Physical Prototype
+The rover is built on a 4WD chassis with an integrated ESP32-CAM and custom wiring harness.
+![Rover Prototype](assets/wpimg%20-%20Copy.jpeg)
+
+### 3. Circuit Diagram
 The rover is powered by an ESP32-CAM with a customized wiring harness for motor control and I2C peripherals.
 ![Circuit Diagram](assets/circuit_diagram.jpg)
 
