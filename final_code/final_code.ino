@@ -3,11 +3,20 @@
 #include <WiFiUdp.h>
 #include <Wire.h>
 #include <LiquidCrystal_I2C.h>
-#include "soc/soc.h"           // Anti-Brownout Library 1
-#include "soc/rtc_cntl_reg.h"  // Anti-Brownout Library 2
+#include "soc/soc.h"           
+#include "soc/rtc_cntl_reg.h"  
+#include <mbedtls/aes.h>
+#include <base64.h>
 
 // ==========================================
-// 1. CONFIGURATION
+// 1. CYBERSECURITY CONFIGURATION
+// ==========================================
+const char* SECRET_KEY = "PrismSecureKey12"; // 16 bytes
+const char* SECRET_IV  = "PrismInitVector1"; // 16 bytes
+const String STREAM_TOKEN = "PRISM_SECURE_789";
+
+// ==========================================
+// 2. HARDWARE CONFIGURATION
 // ==========================================
 const char* ssid = "Sohan ASUS";       
 const char* password = "Sohan321"; 
@@ -19,10 +28,9 @@ const char* password = "Sohan321";
 #define IN4 4        
 
 // --- CORRECTED HARDWARE PINS ---
-#define IR_PIN 3       // U0R is Pin 3
-#define BUZZER_PIN 1   // U0T is Pin 1
+#define IR_PIN 3       
+#define BUZZER_PIN 1   
 
-// I2C LCD mapped to SDA 14, SCL 15
 LiquidCrystal_I2C lcd(0x27, 16, 2); 
 unsigned long lastBatteryUpdate = 0;
 
@@ -50,17 +58,46 @@ char packetBuffer[255];
 
 WiFiServer server(81); 
 
+// --- DECRYPTION ENGINE ---
+String decryptCommand(char* input) {
+    int inputLen = strlen(input);
+    String decoded = base64::decode(input);
+    int decodedLen = decoded.length();
+    
+    unsigned char output[64];
+    memset(output, 0, 64);
+
+    mbedtls_aes_context aes;
+    mbedtls_aes_init(&aes);
+    mbedtls_aes_setkey_dec(&aes, (const unsigned char*)SECRET_KEY, 128);
+    
+    unsigned char iv[16];
+    memcpy(iv, SECRET_IV, 16);
+
+    mbedtls_aes_crypt_cbc(&aes, MBEDTLS_AES_DECRYPT, decodedLen, iv, (const unsigned char*)decoded.c_str(), output);
+    mbedtls_aes_free(&aes);
+
+    // Remove padding (very basic)
+    String result = "";
+    for(int i=0; i<64; i++) {
+        if(output[i] >= 32 && output[i] <= 126) {
+            result += (char)output[i];
+        }
+    }
+    return result;
+}
+
 // --- HELPER FUNCTION FOR LCD ---
 void updateLCD(String msg) {
   while(msg.length() < 16) {
-    msg += " "; // Pad with spaces to overwrite old text
+    msg += " "; 
   }
   lcd.setCursor(0, 1); 
   lcd.print(msg);
 }
 
 // ==========================================
-// 2. SETUP
+// 3. SETUP
 // ==========================================
 void setup() {
   WRITE_PERI_REG(RTC_CNTL_BROWN_OUT_REG, 0); 
@@ -73,45 +110,15 @@ void setup() {
   pinMode(IR_PIN, INPUT);
 
   Wire.begin(14, 15);
-  //Wire.setClock(50000); // CRITICAL FIX: Slows down the bus so the Arduino can keep up
   
   lcd.init();
   lcd.backlight();
   
-  // ==========================================
-  // --- THE I2C RADAR SCANNER ---
-  // ==========================================
   lcd.clear();
   lcd.setCursor(0,0);
-  lcd.print("Scanning I2C...");
-  delay(2000);
+  lcd.print("SECURE BOOT...");
+  delay(1000);
   
-  lcd.clear();
-  lcd.setCursor(0,0);
-  lcd.print("Found: ");
-  
-  int foundCount = 0;
-  for(byte address = 1; address < 127; address++ ) {
-    Wire.beginTransmission(address);
-    byte error = Wire.endTransmission();
-    if (error == 0) {
-      lcd.print(address, HEX); // Prints the device's hex address
-      lcd.print(" ");
-      foundCount++;
-    }
-  }
-  
-  lcd.setCursor(0, 1);
-  if(foundCount == 0) {
-     lcd.print("Bus is DEAD");
-  } else {
-     lcd.print("Total: ");
-     lcd.print(foundCount);
-  }
-  
-  delay(6000); // FREEZES the screen for 6 seconds so you can read the results!
-  // ==========================================
-
   camera_config_t config;
   config.ledc_channel = LEDC_CHANNEL_0;
   config.ledc_timer = LEDC_TIMER_0;
@@ -141,8 +148,8 @@ void setup() {
   
   lcd.clear();
   lcd.setCursor(0, 0);
-  lcd.print("Bat: Fetching..."); 
-  updateLCD("Status: READY"); 
+  lcd.print("AES-128 READY"); 
+  updateLCD("Status: SECURE"); 
 
   server.begin();
   udp.begin(localPort);
@@ -153,106 +160,106 @@ void setup() {
 }
 
 // ==========================================
-// 3. THE COMMAND LISTENER
+// 4. THE COMMAND LISTENER
 // ==========================================
 void handleUDP() {
-  // --- BATTERY CHECK ---
   if (millis() - lastBatteryUpdate > 3000) {
     lastBatteryUpdate = millis();
-    
-    Wire.requestFrom(9, 1); // Ask Arduino (Device 9) for 1 byte of data
-    
-    lcd.setCursor(0, 0); // Always point to the top row
-    
+    Wire.requestFrom(9, 1); 
+    lcd.setCursor(0, 0); 
     if (Wire.available()) {
       int currentBattery = Wire.read(); 
-      lcd.print("Bat: ");
-      lcd.print(currentBattery);
-      lcd.print("%          "); // Extra spaces to wipe out old text
+      lcd.print("Bat: "); lcd.print(currentBattery); lcd.print("%          "); 
     } else {
-      // IF THE ARDUINO DOES NOT ANSWER, PRINT THIS:
       lcd.print("Bat: Full    "); 
     }
   }
-  // -----------------------------------------
   
   int packetSize = udp.parsePacket();
   if (packetSize) {
     int len = udp.read(packetBuffer, 255);
     if (len > 0) packetBuffer[len] = 0; 
-    String cmd = String(packetBuffer);
+    
+    // --- CYBERSECURITY: DECRYPT PACKET ---
+    String cmd = decryptCommand(packetBuffer);
 
-    // Motor Commands & LCD Updates
     if (cmd.indexOf("FWD") >= 0) {
       digitalWrite(IN1, HIGH); digitalWrite(IN2, LOW);
       digitalWrite(IN3, HIGH); digitalWrite(IN4, LOW);
-      updateLCD("Moving: FORWARD");
+      updateLCD("SECURE: FWD");
     } 
     else if (cmd.indexOf("REV") >= 0) {
       digitalWrite(IN1, LOW); digitalWrite(IN2, HIGH);
       digitalWrite(IN3, LOW); digitalWrite(IN4, HIGH);
-      updateLCD("Moving: REVERSE");
+      updateLCD("SECURE: REV");
     }
     else if (cmd.indexOf("LFT") >= 0) {
       digitalWrite(IN1, LOW); digitalWrite(IN2, HIGH);
       digitalWrite(IN3, HIGH); digitalWrite(IN4, LOW);
-      updateLCD("Turning: LEFT");
+      updateLCD("SECURE: LFT");
     }
     else if (cmd.indexOf("RGT") >= 0) {
       digitalWrite(IN1, HIGH); digitalWrite(IN2, LOW);
       digitalWrite(IN3, LOW); digitalWrite(IN4, HIGH);
-      updateLCD("Turning: RIGHT");
+      updateLCD("SECURE: RGT");
     }
     else if (cmd.indexOf("STP") >= 0) {
       digitalWrite(IN1, LOW); digitalWrite(IN2, LOW);
       digitalWrite(IN3, LOW); digitalWrite(IN4, LOW);
       updateLCD("Status: STOPPED");
     }
-    // Buzzer Command & LCD Update
     else if (cmd.indexOf("BEEP") >= 0) {
       digitalWrite(BUZZER_PIN, HIGH);
-      updateLCD("POTHOLE DETECTED"); 
+      updateLCD("ALARM: HAZARD"); 
       delay(150); 
       digitalWrite(BUZZER_PIN, LOW);
-      updateLCD("Status: READY");
     }
   }
 }
 
 // ==========================================
-// 4. MAIN LOOP
+// 5. MAIN LOOP
 // ==========================================
 void loop() {
-  // Read the IR Sensor on U0R (Pin 3)
-  int irState = digitalRead(IR_PIN);
-
-  handleUDP(); // Check for commands when idle
+  handleUDP(); 
 
   WiFiClient client = server.available();
   if (client) {
     String currentLine = "";
+    bool authenticated = false;
+    
     while (client.connected()) {
       if (client.available()) {
         char c = client.read();
         if (c == '\n') {
           if (currentLine.length() == 0) {
-            client.println("HTTP/1.1 200 OK");
-            client.println("Content-Type: multipart/x-mixed-replace; boundary=frame");
-            client.println();
-            
-            while(client.connected()) {
-              handleUDP(); // Check for commands WHILE streaming video
+            if (authenticated) {
+              client.println("HTTP/1.1 200 OK");
+              client.println("Content-Type: multipart/x-mixed-replace; boundary=frame");
+              client.println();
               
-              camera_fb_t * fb = esp_camera_fb_get();
-              if(fb) {
-                client.printf("--frame\r\nContent-Type: image/jpeg\r\nContent-Length: %u\r\n\r\n", fb->len);
-                client.write(fb->buf, fb->len);
-                client.println();
-                esp_camera_fb_return(fb);
+              while(client.connected()) {
+                handleUDP(); 
+                camera_fb_t * fb = esp_camera_fb_get();
+                if(fb) {
+                  client.printf("--frame\r\nContent-Type: image/jpeg\r\nContent-Length: %u\r\n\r\n", fb->len);
+                  client.write(fb->buf, fb->len);
+                  client.println();
+                  esp_camera_fb_return(fb);
+                }
               }
+            } else {
+              client.println("HTTP/1.1 403 Forbidden");
+              client.println("Content-Type: text/plain");
+              client.println();
+              client.println("Unauthorized: Secure Stream Access Denied.");
             }
             break;
           } else {
+            // Check for the token in the GET request
+            if (currentLine.indexOf("GET /stream?token=" + STREAM_TOKEN) >= 0) {
+              authenticated = true;
+            }
             currentLine = "";
           }
         } else if (c != '\r') {

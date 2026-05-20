@@ -4,3 +4,4 @@ ultralytics
 ursina
 inference
 roboflow
+pycryptodome

@@ -5,7 +5,24 @@ import numpy as np
 import threading
 import os
 import socket 
+import base64
+from Crypto.Cipher import AES
+from Crypto.Util.Padding import pad
 from ursina import *
+
+# ==========================================
+# 0. CYBERSECURITY CONFIGURATION
+# ==========================================
+# 16-byte key for AES-128
+SECRET_KEY = b'PrismSecureKey12' 
+IV = b'PrismInitVector1'
+
+def encrypt_command(command):
+    """Encrypts a string command using AES-128 CBC mode."""
+    cipher = AES.new(SECRET_KEY, AES.MODE_CBC, IV)
+    padded_data = pad(command.encode(), AES.block_size)
+    encrypted_bytes = cipher.encrypt(padded_data)
+    return base64.b64encode(encrypted_bytes)
 
 # --- THE NEW LOCAL GPU IMPORT ---
 from inference import get_model
@@ -15,7 +32,9 @@ from inference import get_model
 # ==========================================
 ESP32_IP = "192.168.137.166" 
 UDP_PORT = 4210
-VIDEO_SOURCE = f"http://{ESP32_IP}:81/stream" 
+# Secure stream with a simple token (can be expanded to full auth)
+STREAM_TOKEN = "PRISM_SECURE_789"
+VIDEO_SOURCE = f"http://{ESP32_IP}:81/stream?token={STREAM_TOKEN}" 
 
 cv2.setNumThreads(1)
 
@@ -176,9 +195,11 @@ def update():
 
     if new_cmd != last_udp_cmd:
         try:
-            sock.sendto(new_cmd.encode(), (ESP32_IP, UDP_PORT))
+            encrypted_payload = encrypt_command(new_cmd)
+            sock.sendto(encrypted_payload, (ESP32_IP, UDP_PORT))
             last_udp_cmd = new_cmd
-        except: pass
+        except Exception as e:
+            print(f"UDP Error: {e}")
 
     rover_base.rotation_y += auto_steer * dt * (auto_speed / max_speed) if auto_speed != 0 else 0
     rover_base.position += rover_base.forward * auto_speed * dt
@@ -238,7 +259,10 @@ def update():
             cv2.putText(display_frame, f"{name.title()} {conf:.2f}", (x1, y1 - 10), cv2.FONT_HERSHEY_SIMPLEX, 0.5, obj_color, 2)
 
     if pothole_in_view and not is_beeping:
-        try: sock.sendto(b"BEEP", (ESP32_IP, UDP_PORT)); is_beeping = True
+        try: 
+            encrypted_beep = encrypt_command("BEEP")
+            sock.sendto(encrypted_beep, (ESP32_IP, UDP_PORT))
+            is_beeping = True
         except: pass
     elif not pothole_in_view and is_beeping:
         is_beeping = False
