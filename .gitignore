@@ -156,6 +156,9 @@ yolov8n.pt
 *.jpg
 *.jpeg
 *.png
+!assets/*.jpg
+!assets/*.jpeg
+!assets/*.png
 !assets/
 !rover_photos/
 run_log.txt
