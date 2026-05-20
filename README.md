@@ -31,20 +31,24 @@
 
 ## 📸 System Overview
 
-### 1. The Dashboard (FSD Command Center)
+### 1. FSD Command Center (Live Dashboard)
 The dashboard combines a live AI video feed with a 2.5D simulation of the rover's environment.
-![Dashboard](assets/dashboard_screenshot.png)
+![Dashboard UI](assets/Screenshot%202026-04-09%20152607.png)
+![Mapping Interface](assets/Screenshot%202026-04-09%20155048.png)
 
-### 2. Physical Prototype
+### 2. Autonomous Mapping & Detection
+Real-time pothole identification with relative coordinate logging and visual feedback.
+![Pothole Mapping](assets/Screenshot%20(271).png)
+
+### 3. Physical Prototype
 The rover is built on a 4WD chassis with an integrated ESP32-CAM and custom wiring harness.
 ![Rover Prototype](assets/wpimg%20-%20Copy.jpeg)
 
-### 3. Circuit Diagram
-The rover is powered by an ESP32-CAM with a customized wiring harness for motor control and I2C peripherals.
-![Circuit Diagram](assets/circuit_diagram.jpg)
+---
 
-### 3. Demo Video
-Check out the project in action: [Watch on YouTube](https://www.youtube.com/watch?v=YOUR_VIDEO_ID) (or see `assets/demo_video.mp4`)
+## 📊 Presentation & Documentation
+- **Project Presentation:** [Download PPTX](Vision-Based-Crowdsourced-Pothole-Mapping.pptx)
+- **Technical Reports:** Found in the `docs/` folder.
 
 ---
 
